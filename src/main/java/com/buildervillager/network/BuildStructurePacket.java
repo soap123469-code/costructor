@@ -28,8 +28,9 @@ public class BuildStructurePacket {
     }
 
     public static void handle(BuildStructurePacket msg, Supplier<NetworkEvent.Context> ctx) {
-        ctx.get().enqueueWork(() -> {
-            ServerPlayer player = ctx.get().getSender();
+        NetworkEvent.Context context = ctx.get();
+        context.enqueueWork(() -> {
+            ServerPlayer player = context.getSender();
             if (player != null) {
                 Entity entity = player.level().getEntity(msg.entityId);
                 if (entity instanceof BuilderVillagerEntity builder) {
@@ -37,6 +38,6 @@ public class BuildStructurePacket {
                 }
             }
         });
-        ctx.get().setPacketHandled(true);
+        context.setPacketHandled(true);
     }
 }
