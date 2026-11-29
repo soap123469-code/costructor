@@ -4,11 +4,16 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.FluidTags;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BedPart;
+import net.minecraft.world.level.block.state.properties.DoorHingeSide;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 
 public class BuilderStructureGenerator {
     private static final int RADIUS = 9;
@@ -33,6 +38,16 @@ public class BuilderStructureGenerator {
             case WALL_LV3 -> buildWall(level, origin, dir, 3);
             case REDSTONE_GATE -> buildRedstoneGate(level, origin, dir);
         }
+    }
+
+    // Llama a este método desde BuilderVillagerEntity.executeBuild para que el aldeano se mueva y trabaje
+    public static void animateBuilder(PathfinderMob builder, BlockPos targetPos) {
+        if (builder == null || targetPos == null) {
+            return;
+        }
+        builder.getNavigation().moveTo(targetPos.getX() + 0.5D, targetPos.getY(), targetPos.getZ() + 0.5D, 1.1D);
+        builder.getLookControl().setLookAt(targetPos.getX() + 0.5D, targetPos.getY() + 1.0D, targetPos.getZ() + 0.5D);
+        builder.swing(InteractionHand.MAIN_HAND);
     }
 
     private static void levelTerrain(ServerLevel level, BlockPos origin, Direction facing) {
@@ -135,11 +150,6 @@ public class BuilderStructureGenerator {
         return null;
     }
 
-    /**
-     * Nivel 1: 5x5 -> 1 cama (1 aldeano) + 1 cofre
-     * Nivel 2: 7x7 -> 3 camas (2-3 aldeanos) + 2 cofres + mesa de crafteo/horno
-     * Nivel 3: 9x9 -> 5 camas (5 aldeanos) + 4 cofres + iluminación superior
-     */
     private static void buildHouse(ServerLevel level, BlockPos origin, Direction facing, int houseLevel) {
         BlockPos start = origin.relative(facing, 4);
         Direction side = facing.getClockWise();
@@ -166,8 +176,12 @@ public class BuilderStructureGenerator {
             case 3 -> Blocks.DARK_OAK_LOG.defaultBlockState();
             default -> Blocks.OAK_LOG.defaultBlockState();
         };
+        BlockState doorBlock = switch (houseLevel) {
+            case 2 -> Blocks.SPRUCE_DOOR;
+            case 3 -> Blocks.DARK_OAK_DOOR;
+            default -> Blocks.OAK_DOOR;
+        };
 
-        // 1. Estructura base, paredes, ventanas, puerta e interior despejado
         for (int s = -halfSize; s <= halfSize; s++) {
             for (int f = 0; f <= halfSize * 2; f++) {
                 BlockPos baseCell = start.relative(facing, f).relative(side, s);
@@ -181,7 +195,12 @@ public class BuilderStructureGenerator {
                     boolean isWindow = isWall && !isCorner && y == 1 && (Math.abs(s) == 1 || f == halfSize);
 
                     if (isFrontDoor) {
-                        level.setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
+                        DoubleBlockHalf half = (y == 0) ? DoubleBlockHalf.LOWER : DoubleBlockHalf.UPPER;
+                        BlockState doorState = doorBlock.defaultBlockState()
+                                .setValue(DoorBlock.FACING, facing)
+                                .setValue(DoorBlock.HALF, half)
+                                .setValue(DoorBlock.HINGE, DoorHingeSide.LEFT);
+                        level.setBlock(pos, doorState, 3);
                     } else if (isCorner) {
                         level.setBlock(pos, pillarBlock, 3);
                     } else if (isWindow) {
@@ -197,24 +216,25 @@ public class BuilderStructureGenerator {
             }
         }
 
-        // 2. Mobiliario interior: camas según capacidad (1, 3 o 5 aldeanos) + cofres
+        // Camas completas (1 en Lv1, 3 en Lv2, 5 en Lv3)
         int bedsToPlace = switch (houseLevel) {
             case 2 -> 3;
             case 3 -> 5;
             default -> 1;
         };
 
+        int maxDepth = halfSize * 2 - 2;
         for (int b = 0; b < bedsToPlace; b++) {
-            int offsetS = -halfSize + 1 + (b * 2);
-            if (offsetS >= halfSize) {
-                offsetS = halfSize - 1;
-            }
-            int offsetF = (b < 3) ? (halfSize * 2 - 2) : (halfSize * 2 - 4);
+            int col = b % 3;
+            int row = b / 3;
+            int offsetS = (col - 1) * 2;
+            offsetS = Math.max(-halfSize + 1, Math.min(halfSize - 1, offsetS));
+            int offsetF = Math.max(2, maxDepth - (row * 2));
+
             BlockPos footPos = start.relative(facing, offsetF).relative(side, offsetS);
             placeBed(level, footPos, facing);
         }
 
-        // Cofres en la parte trasera
         int chestsToPlace = switch (houseLevel) {
             case 2 -> 2;
             case 3 -> 4;
@@ -248,16 +268,10 @@ public class BuilderStructureGenerator {
         level.setBlock(headPos, headState, 3);
     }
 
-    /**
-     * Muro de 3 niveles:
-     * Nivel 1 -> altura 3 (Adoquín)
-     * Nivel 2 -> altura 5 (Ladrillos de piedra + refuerzo)
-     * Nivel 3 -> altura 7 (Ladrillos de pizarra profunda + almenas)
-     */
     private static void buildWall(ServerLevel level, BlockPos origin, Direction facing, int wallLevel) {
         BlockPos start = origin.relative(facing, 3);
         Direction side = facing.getClockWise();
-        int halfLength = 5 + wallLevel; // Más largo y alto en cada mejora
+        int halfLength = 5 + wallLevel;
 
         int height = switch (wallLevel) {
             case 2 -> 5;
