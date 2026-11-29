@@ -11,23 +11,38 @@ import net.minecraft.world.item.ItemStack;
 
 public class BuilderMenu extends AbstractContainerMenu {
     private final BuilderVillagerEntity builder;
+    private final int entityId;
 
     public BuilderMenu(int containerId, Inventory inv, FriendlyByteBuf extraData) {
-        this(containerId, inv, getEntity(inv, extraData));
+        this(containerId, inv, readEntityId(extraData));
+    }
+
+    private BuilderMenu(int containerId, Inventory inv, int entityId) {
+        super(ModMenus.BUILDER_MENU.get(), containerId);
+        this.entityId = entityId;
+        Entity entity = inv.player.level().getEntity(entityId);
+        this.builder = entity instanceof BuilderVillagerEntity villager ? villager : null;
     }
 
     public BuilderMenu(int containerId, Inventory inv, BuilderVillagerEntity builder) {
         super(ModMenus.BUILDER_MENU.get(), containerId);
         this.builder = builder;
+        this.entityId = builder != null ? builder.getId() : -1;
     }
 
-    private static BuilderVillagerEntity getEntity(Inventory inv, FriendlyByteBuf data) {
-        Entity entity = inv.player.level().getEntity(data.readInt());
-        return entity instanceof BuilderVillagerEntity villager ? villager : null;
+    private static int readEntityId(FriendlyByteBuf data) {
+        return data != null ? data.readInt() : -1;
     }
 
     public BuilderVillagerEntity getBuilder() {
         return builder;
+    }
+
+    public int getEntityId() {
+        if (this.builder != null) {
+            return this.builder.getId();
+        }
+        return this.entityId;
     }
 
     @Override
@@ -37,6 +52,9 @@ public class BuilderMenu extends AbstractContainerMenu {
 
     @Override
     public boolean stillValid(Player player) {
-        return builder != null && builder.isAlive() && player.distanceToSqr(builder) < 64.0D;
+        if (builder != null) {
+            return builder.isAlive() && player.distanceToSqr(builder) < 64.0D;
+        }
+        return entityId != -1;
     }
 }
