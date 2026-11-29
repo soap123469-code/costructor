@@ -1,0 +1,6 @@
+{
+  "entity.buildervillager.builder_villager": "Aldeano Constructor",
+  "item.buildervillager.builder_villager_spawn_egg": "Generador de aldeano constructor",
+  "gui.buildervillager.title": "Menú de Construcción",
+  "gui.buildervillager.build": "Construir"
+}

@@ -1,0 +1,6 @@
+{
+  "entity.buildervillager.builder_villager": "Builder Villager",
+  "item.buildervillager.builder_villager_spawn_egg": "Builder Villager Spawn Egg",
+  "gui.buildervillager.title": "Builder Menu",
+  "gui.buildervillager.build": "Build"
+}
