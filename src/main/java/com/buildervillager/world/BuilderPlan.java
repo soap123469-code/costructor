@@ -1,22 +1,22 @@
 package com.buildervillager.world;
 
-import net.minecraft.core.BlockPos;
-import net.minecraft.world.level.block.state.BlockState;
+public enum BuilderPlan {
+    LEVEL_TERRAIN("Nivelar Terreno"),
+    HOUSE_LV1("Casa Nivel 1"),
+    HOUSE_LV2("Casa Nivel 2"),
+    HOUSE_LV3("Casa Nivel 3"),
+    WALL_LV1("Muro Nivel 1"),
+    WALL_LV2("Muro Nivel 2"),
+    WALL_LV3("Muro Nivel 3"),
+    REDSTONE_GATE("Puerta Redstone");
 
-public class BuildStep {
-    private final BlockPos pos;
-    private final BlockState state;
+    private final String label;
 
-    public BuildStep(BlockPos pos, BlockState state) {
-        this.pos = pos;
-        this.state = state;
+    BuilderPlan(String label) {
+        this.label = label;
     }
 
-    public BlockPos getPos() {
-        return pos;
-    }
-
-    public BlockState getState() {
-        return state;
+    public String getLabel() {
+        return label;
     }
 }
