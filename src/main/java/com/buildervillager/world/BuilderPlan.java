@@ -16,6 +16,10 @@ public enum BuilderPlan {
         this.label = label;
     }
 
+    public String getDisplayName() {
+        return label;
+    }
+
     public String getLabel() {
         return label;
     }
