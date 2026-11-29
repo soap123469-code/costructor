@@ -4,8 +4,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.FluidTags;
-import net.minecraft.world.InteractionHand;
-import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DoorBlock;
@@ -15,6 +13,9 @@ import net.minecraft.world.level.block.state.properties.BedPart;
 import net.minecraft.world.level.block.state.properties.DoorHingeSide;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 
+import java.util.ArrayList;
+import java.util.List;
+
 public class BuilderStructureGenerator {
     private static final int RADIUS = 9;
     private static final int CLEAR_HEIGHT = 18;
@@ -22,35 +23,49 @@ public class BuilderStructureGenerator {
     private static final int MAX_PATH_STEPS = 24;
 
     public static void build(ServerLevel level, BlockPos origin, Direction facing, BuilderPlan plan) {
+        List<BuildStep> steps = collectPlanSteps(level, origin, facing, plan);
+        for (BuildStep step : steps) {
+            level.setBlock(step.getPos(), step.getState(), 3);
+        }
+    }
+
+    public static List<BuildStep> collectPlanSteps(
+            ServerLevel level,
+            BlockPos origin,
+            Direction facing,
+            BuilderPlan plan
+    ) {
+        List<BuildStep> steps = new ArrayList<>();
         if (plan == null) {
-            return;
+            return steps;
         }
 
         Direction dir = (facing != null && facing.getAxis().isHorizontal()) ? facing : Direction.NORTH;
 
         switch (plan) {
-            case LEVEL_TERRAIN -> levelTerrain(level, origin, dir);
-            case HOUSE_LV1 -> buildHouse(level, origin, dir, 1);
-            case HOUSE_LV2 -> buildHouse(level, origin, dir, 2);
-            case HOUSE_LV3 -> buildHouse(level, origin, dir, 3);
-            case WALL_LV1 -> buildWall(level, origin, dir, 1);
-            case WALL_LV2 -> buildWall(level, origin, dir, 2);
-            case WALL_LV3 -> buildWall(level, origin, dir, 3);
-            case REDSTONE_GATE -> buildRedstoneGate(level, origin, dir);
+            case LEVEL_TERRAIN -> collectLevelTerrain(level, origin, dir, steps);
+            case HOUSE_LV1 -> collectHouse(origin, dir, 1, steps);
+            case HOUSE_LV2 -> collectHouse(origin, dir, 2, steps);
+            case HOUSE_LV3 -> collectHouse(origin, dir, 3, steps);
+            case WALL_LV1 -> collectWall(origin, dir, 1, steps);
+            case WALL_LV2 -> collectWall(origin, dir, 2, steps);
+            case WALL_LV3 -> collectWall(origin, dir, 3, steps);
+            case REDSTONE_GATE -> collectRedstoneGate(origin, dir, steps);
         }
+
+        return steps;
     }
 
-    // Llama a este método desde BuilderVillagerEntity.executeBuild para que el aldeano se mueva y trabaje
-    public static void animateBuilder(PathfinderMob builder, BlockPos targetPos) {
-        if (builder == null || targetPos == null) {
-            return;
-        }
-        builder.getNavigation().moveTo(targetPos.getX() + 0.5D, targetPos.getY(), targetPos.getZ() + 0.5D, 1.1D);
-        builder.getLookControl().setLookAt(targetPos.getX() + 0.5D, targetPos.getY() + 1.0D, targetPos.getZ() + 0.5D);
-        builder.swing(InteractionHand.MAIN_HAND);
+    private static void addStep(List<BuildStep> steps, BlockPos pos, BlockState state) {
+        steps.add(new BuildStep(pos, state));
     }
 
-    private static void levelTerrain(ServerLevel level, BlockPos origin, Direction facing) {
+    private static void collectLevelTerrain(
+            ServerLevel level,
+            BlockPos origin,
+            Direction facing,
+            List<BuildStep> steps
+    ) {
         int baseY = origin.getY() - 1;
 
         for (int dx = -RADIUS; dx <= RADIUS; dx++) {
@@ -62,12 +77,12 @@ public class BuilderStructureGenerator {
                     BlockPos pos = new BlockPos(targetX, y, targetZ);
                     BlockState state = level.getBlockState(pos);
                     if (!state.isAir() && state.getDestroySpeed(level, pos) >= 0) {
-                        level.setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
+                        addStep(steps, pos, Blocks.AIR.defaultBlockState());
                     }
                 }
 
                 BlockPos floorPos = new BlockPos(targetX, baseY, targetZ);
-                level.setBlock(floorPos, Blocks.GRASS_BLOCK.defaultBlockState(), 3);
+                addStep(steps, floorPos, Blocks.GRASS_BLOCK.defaultBlockState());
 
                 for (int d = 1; d <= FILL_DEPTH; d++) {
                     BlockPos belowPos = new BlockPos(targetX, baseY - d, targetZ);
@@ -76,16 +91,22 @@ public class BuilderStructureGenerator {
                         BlockState filler = d <= 3
                                 ? Blocks.DIRT.defaultBlockState()
                                 : Blocks.STONE.defaultBlockState();
-                        level.setBlock(belowPos, filler, 3);
+                        addStep(steps, belowPos, filler);
                     }
                 }
             }
         }
 
-        buildPathToWaterIfElevated(level, origin, facing, baseY);
+        collectPathToWaterIfElevated(level, origin, facing, baseY, steps);
     }
 
-    private static void buildPathToWaterIfElevated(ServerLevel level, BlockPos origin, Direction facing, int baseY) {
+    private static void collectPathToWaterIfElevated(
+            ServerLevel level,
+            BlockPos origin,
+            Direction facing,
+            int baseY,
+            List<BuildStep> steps
+    ) {
         Direction side = facing.getClockWise();
         BlockPos edgeStart = origin.relative(facing, RADIUS + 1).atY(baseY);
         Integer waterSurfaceY = findWaterSurfaceY(level, edgeStart, facing, MAX_PATH_STEPS);
@@ -112,21 +133,21 @@ public class BuilderStructureGenerator {
                 for (int h = 1; h <= 3; h++) {
                     BlockPos clearPos = pathPos.above(h);
                     if (!level.getBlockState(clearPos).isAir()) {
-                        level.setBlock(clearPos, Blocks.AIR.defaultBlockState(), 3);
+                        addStep(steps, clearPos, Blocks.AIR.defaultBlockState());
                     }
                 }
 
                 if (descends) {
                     BlockState stair = Blocks.COBBLESTONE_STAIRS.defaultBlockState()
                             .setValue(StairBlock.FACING, facing);
-                    level.setBlock(pathPos, stair, 3);
+                    addStep(steps, pathPos, stair);
                 } else {
-                    level.setBlock(pathPos, Blocks.COBBLESTONE.defaultBlockState(), 3);
+                    addStep(steps, pathPos, Blocks.COBBLESTONE.defaultBlockState());
                 }
 
                 BlockPos supportPos = pathPos.below();
                 if (level.getBlockState(supportPos).isAir() || level.getBlockState(supportPos).liquid()) {
-                    level.setBlock(supportPos, Blocks.COBBLESTONE.defaultBlockState(), 3);
+                    addStep(steps, supportPos, Blocks.COBBLESTONE.defaultBlockState());
                 }
             }
 
@@ -150,14 +171,19 @@ public class BuilderStructureGenerator {
         return null;
     }
 
-    private static void buildHouse(ServerLevel level, BlockPos origin, Direction facing, int houseLevel) {
+    private static void collectHouse(
+            BlockPos origin,
+            Direction facing,
+            int houseLevel,
+            List<BuildStep> steps
+    ) {
         BlockPos start = origin.relative(facing, 4);
         Direction side = facing.getClockWise();
 
         int halfSize = switch (houseLevel) {
-            case 2 -> 3; // 7x7
-            case 3 -> 4; // 9x9
-            default -> 2; // 5x5
+            case 2 -> 3;
+            case 3 -> 4;
+            default -> 2;
         };
         int wallHeight = (houseLevel == 3) ? 5 : 4;
 
@@ -185,7 +211,7 @@ public class BuilderStructureGenerator {
         for (int s = -halfSize; s <= halfSize; s++) {
             for (int f = 0; f <= halfSize * 2; f++) {
                 BlockPos baseCell = start.relative(facing, f).relative(side, s);
-                level.setBlock(baseCell.below(), floorBlock, 3);
+                addStep(steps, baseCell.below(), floorBlock);
 
                 for (int y = 0; y < wallHeight; y++) {
                     BlockPos pos = baseCell.above(y);
@@ -200,23 +226,22 @@ public class BuilderStructureGenerator {
                                 .setValue(DoorBlock.FACING, facing)
                                 .setValue(DoorBlock.HALF, half)
                                 .setValue(DoorBlock.HINGE, DoorHingeSide.LEFT);
-                        level.setBlock(pos, doorState, 3);
+                        addStep(steps, pos, doorState);
                     } else if (isCorner) {
-                        level.setBlock(pos, pillarBlock, 3);
+                        addStep(steps, pos, pillarBlock);
                     } else if (isWindow) {
-                        level.setBlock(pos, Blocks.GLASS_PANE.defaultBlockState(), 3);
+                        addStep(steps, pos, Blocks.GLASS_PANE.defaultBlockState());
                     } else if (isWall) {
-                        level.setBlock(pos, wallBlock, 3);
+                        addStep(steps, pos, wallBlock);
                     } else {
-                        level.setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
+                        addStep(steps, pos, Blocks.AIR.defaultBlockState());
                     }
                 }
 
-                level.setBlock(baseCell.above(wallHeight), floorBlock, 3);
+                addStep(steps, baseCell.above(wallHeight), floorBlock);
             }
         }
 
-        // Camas completas (1 en Lv1, 3 en Lv2, 5 en Lv3)
         int bedsToPlace = switch (houseLevel) {
             case 2 -> 3;
             case 3 -> 5;
@@ -232,7 +257,13 @@ public class BuilderStructureGenerator {
             int offsetF = Math.max(2, maxDepth - (row * 2));
 
             BlockPos footPos = start.relative(facing, offsetF).relative(side, offsetS);
-            placeBed(level, footPos, facing);
+            BlockPos headPos = footPos.relative(facing);
+            addStep(steps, footPos, Blocks.RED_BED.defaultBlockState()
+                    .setValue(BedBlock.FACING, facing)
+                    .setValue(BedBlock.PART, BedPart.FOOT));
+            addStep(steps, headPos, Blocks.RED_BED.defaultBlockState()
+                    .setValue(BedBlock.FACING, facing)
+                    .setValue(BedBlock.PART, BedPart.HEAD));
         }
 
         int chestsToPlace = switch (houseLevel) {
@@ -243,32 +274,24 @@ public class BuilderStructureGenerator {
         for (int c = 0; c < chestsToPlace; c++) {
             int chestSide = -1 + c;
             BlockPos chestPos = start.relative(facing, halfSize * 2 - 1).relative(side, chestSide);
-            level.setBlock(chestPos, Blocks.CHEST.defaultBlockState(), 3);
+            addStep(steps, chestPos, Blocks.CHEST.defaultBlockState());
         }
 
         if (houseLevel >= 2) {
-            level.setBlock(start.relative(facing, 2).relative(side, halfSize - 1), Blocks.CRAFTING_TABLE.defaultBlockState(), 3);
-            level.setBlock(start.relative(facing, 3).relative(side, halfSize - 1), Blocks.FURNACE.defaultBlockState(), 3);
+            addStep(steps, start.relative(facing, 2).relative(side, halfSize - 1), Blocks.CRAFTING_TABLE.defaultBlockState());
+            addStep(steps, start.relative(facing, 3).relative(side, halfSize - 1), Blocks.FURNACE.defaultBlockState());
         }
         if (houseLevel == 3) {
-            level.setBlock(start.relative(facing, halfSize).relative(side, 0).above(wallHeight - 1), Blocks.LANTERN.defaultBlockState(), 3);
+            addStep(steps, start.relative(facing, halfSize).relative(side, 0).above(wallHeight - 1), Blocks.LANTERN.defaultBlockState());
         }
     }
 
-    private static void placeBed(ServerLevel level, BlockPos footPos, Direction facing) {
-        BlockPos headPos = footPos.relative(facing);
-        BlockState footState = Blocks.RED_BED.defaultBlockState()
-                .setValue(BedBlock.FACING, facing)
-                .setValue(BedBlock.PART, BedPart.FOOT);
-        BlockState headState = Blocks.RED_BED.defaultBlockState()
-                .setValue(BedBlock.FACING, facing)
-                .setValue(BedBlock.PART, BedPart.HEAD);
-
-        level.setBlock(footPos, footState, 3);
-        level.setBlock(headPos, headState, 3);
-    }
-
-    private static void buildWall(ServerLevel level, BlockPos origin, Direction facing, int wallLevel) {
+    private static void collectWall(
+            BlockPos origin,
+            Direction facing,
+            int wallLevel,
+            List<BuildStep> steps
+    ) {
         BlockPos start = origin.relative(facing, 3);
         Direction side = facing.getClockWise();
         int halfLength = 5 + wallLevel;
@@ -294,32 +317,36 @@ public class BuilderStructureGenerator {
         for (int s = -halfLength; s <= halfLength; s++) {
             BlockPos base = start.relative(side, s);
             for (int y = 0; y < height; y++) {
-                level.setBlock(base.above(y), mainBlock, 3);
+                addStep(steps, base.above(y), mainBlock);
             }
             if (Math.abs(s) % 2 == 0) {
-                level.setBlock(base.above(height), trimBlock, 3);
+                addStep(steps, base.above(height), trimBlock);
             }
         }
     }
 
-    private static void buildRedstoneGate(ServerLevel level, BlockPos origin, Direction facing) {
+    private static void collectRedstoneGate(
+            BlockPos origin,
+            Direction facing,
+            List<BuildStep> steps
+    ) {
         BlockPos center = origin.relative(facing, 3);
         Direction side = facing.getClockWise();
 
         for (int y = 0; y <= 3; y++) {
-            level.setBlock(center.relative(side, -2).above(y), Blocks.STONE_BRICKS.defaultBlockState(), 3);
-            level.setBlock(center.relative(side, 2).above(y), Blocks.STONE_BRICKS.defaultBlockState(), 3);
+            addStep(steps, center.relative(side, -2).above(y), Blocks.STONE_BRICKS.defaultBlockState());
+            addStep(steps, center.relative(side, 2).above(y), Blocks.STONE_BRICKS.defaultBlockState());
         }
         for (int s = -2; s <= 2; s++) {
-            level.setBlock(center.relative(side, s).above(4), Blocks.STONE_BRICKS.defaultBlockState(), 3);
+            addStep(steps, center.relative(side, s).above(4), Blocks.STONE_BRICKS.defaultBlockState());
         }
 
-        level.setBlock(center.above(4), Blocks.REDSTONE_LAMP.defaultBlockState(), 3);
-        level.setBlock(center.relative(side, 2).above(1), Blocks.REDSTONE_BLOCK.defaultBlockState(), 3);
+        addStep(steps, center.above(4), Blocks.REDSTONE_LAMP.defaultBlockState());
+        addStep(steps, center.relative(side, 2).above(1), Blocks.REDSTONE_BLOCK.defaultBlockState());
 
         for (int s = -1; s <= 1; s++) {
             for (int y = 0; y <= 2; y++) {
-                level.setBlock(center.relative(side, s).above(y), Blocks.AIR.defaultBlockState(), 3);
+                addStep(steps, center.relative(side, s).above(y), Blocks.AIR.defaultBlockState());
             }
         }
     }
