@@ -5,6 +5,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.level.block.BedBlock;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.StairBlock;
@@ -202,7 +203,7 @@ public class BuilderStructureGenerator {
             case 3 -> Blocks.DARK_OAK_LOG.defaultBlockState();
             default -> Blocks.OAK_LOG.defaultBlockState();
         };
-        BlockState doorBlock = switch (houseLevel) {
+        Block doorBlock = switch (houseLevel) {
             case 2 -> Blocks.SPRUCE_DOOR;
             case 3 -> Blocks.DARK_OAK_DOOR;
             default -> Blocks.OAK_DOOR;
