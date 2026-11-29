@@ -101,7 +101,6 @@ public class BuilderVillagerEntity extends PathfinderMob implements MenuProvider
         this.activeFacing = dir;
         this.buildQueue.clear();
 
-        // Genera la lista ordenada de bloques a colocar/limpiar para que el aldeano avance sobre ellos
         this.buildQueue.addAll(BuilderStructureGenerator.collectPlanSteps(serverLevel, this.blockPosition(), dir, plan));
         this.workCooldown = 0;
 
@@ -146,7 +145,6 @@ public class BuilderVillagerEntity extends PathfinderMob implements MenuProvider
             );
             this.swing(InteractionHand.MAIN_HAND);
 
-            // Solo camina hacia el bloque si está a más de 3 bloques de distancia, para no trabarse
             if (this.blockPosition().distSqr(lastTarget) > 9.0D) {
                 moveToward(lastTarget);
             }
