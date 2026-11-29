@@ -1,6 +1,7 @@
 package com.buildervillager.entity;
 
 import com.buildervillager.menu.BuilderMenu;
+import com.buildervillager.world.BuildStep;
 import com.buildervillager.world.BuilderPlan;
 import com.buildervillager.world.BuilderStructureGenerator;
 import net.minecraft.core.BlockPos;
@@ -26,19 +27,17 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraftforge.network.NetworkHooks;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayDeque;
 import java.util.Deque;
-import java.util.Map;
 
 public class BuilderVillagerEntity extends PathfinderMob implements MenuProvider {
     private static final int BLOCKS_PER_STEP = 6;
     private static final int STEP_INTERVAL_TICKS = 3;
 
-    private final Deque> buildQueue = new ArrayDeque<>();
+    private final Deque<BuildStep> buildQueue = new ArrayDeque<>();
     private Direction activeFacing = Direction.NORTH;
     private int workCooldown = 0;
 
@@ -104,9 +103,9 @@ public class BuilderVillagerEntity extends PathfinderMob implements MenuProvider
         this.buildQueue.addAll(BuilderStructureGenerator.collectPlanSteps(serverLevel, this.blockPosition(), dir, plan));
         this.workCooldown = 0;
 
-        if (!this.buildQueue.isEmpty()) {
-            BlockPos firstTarget = this.buildQueue.peekFirst().getKey();
-            moveToward(firstTarget);
+        BuildStep firstStep = this.buildQueue.peekFirst();
+        if (firstStep != null) {
+            moveToward(firstStep.getPos());
         }
     }
 
@@ -128,11 +127,10 @@ public class BuilderVillagerEntity extends PathfinderMob implements MenuProvider
         BlockPos lastTarget = null;
 
         for (int i = 0; i < BLOCKS_PER_STEP && !this.buildQueue.isEmpty(); i++) {
-            Map.Entry<BlockPos, BlockState> entry = this.buildQueue.pollFirst();
-            if (entry != null) {
-                BlockPos targetPos = entry.getKey();
-                BlockState targetState = entry.getValue();
-                serverLevel.setBlock(targetPos, targetState, 3);
+            BuildStep step = this.buildQueue.pollFirst();
+            if (step != null) {
+                BlockPos targetPos = step.getPos();
+                serverLevel.setBlock(targetPos, step.getState(), 3);
                 lastTarget = targetPos;
             }
         }
