@@ -16,17 +16,14 @@ public class BuilderStructureGenerator {
             return;
         }
 
-        switch (plan) {
-            case LEVEL_TERRAIN -> levelTerrain(level, origin);
-
-            // Agrega o renombra los casos según los valores de tu BuilderPlan.java
-            case HOUSE -> buildHouse(level, origin, facing);
-            case WALL -> buildWall(level, origin, facing);
-            case TOWER -> buildTower(level, origin, facing);
-            case ROAD -> buildRoad(level, origin, facing);
-
+        switch (plan.name()) {
+            case "LEVEL_TERRAIN" -> levelTerrain(level, origin);
+            case "HOUSE" -> buildHouse(level, origin, facing);
+            case "WALL" -> buildWall(level, origin, facing);
+            case "TOWER" -> buildTower(level, origin, facing);
+            case "ROAD" -> buildRoad(level, origin, facing);
             default -> {
-                // TODO: Pega aquí lógica extra si agregas más opciones a BuilderPlan
+                // TODO: Pega aquí si usas otro nombre de plan en BuilderPlan
             }
         }
     }
