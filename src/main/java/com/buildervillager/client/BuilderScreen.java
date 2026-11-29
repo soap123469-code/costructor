@@ -23,8 +23,9 @@ public class BuilderScreen extends AbstractContainerScreen<BuilderMenu> {
         int yOffset = 25;
         for (BuilderPlan plan : BuilderPlan.values()) {
             this.addRenderableWidget(Button.builder(Component.literal(plan.getDisplayName()), btn -> {
-                if (this.menu.getBuilder() != null) {
-                    NetworkHandler.INSTANCE.sendToServer(new BuildStructurePacket(this.menu.getBuilder().getId(), plan));
+                int targetId = this.menu.getEntityId();
+                if (targetId != -1) {
+                    NetworkHandler.INSTANCE.sendToServer(new BuildStructurePacket(targetId, plan));
                     this.onClose();
                 }
             }).bounds(this.leftPos + 20, this.topPos + yOffset, 136, 20).build());
